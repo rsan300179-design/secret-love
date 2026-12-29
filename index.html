@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#050505">
+<title>Secret Love</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #050505;
+  color: white;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+  overflow: hidden;
+}
+#intro {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  text-align: center;
+  transition: opacity 1s;
+}
+.system {
+  color: #777;
+  font-size: 11px;
+  letter-spacing: 4px;
+  margin-bottom: 25px;
+}
+h1 {
+  font-size: 28px;
+  letter-spacing: 5px;
+  margin: 0 0 20px;
+}
+.description {
+  color: #777;
+  font-size: 13px;
+  line-height: 2;
+}
+.prompt {
+  margin-top: 65px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+#open {
+  margin-top: 20px;
+  padding: 17px 30px;
+  width: 100%;
+  max-width: 290px;
+  border: 1px solid #a72a3d;
+  border-radius: 8px;
+  background: #761326;
+  color: white;
+  font-size: 13px;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+#heartScreen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 1.5s;
+}
+#heart {
+  width: min(94vw, 430px);
+  height: min(94vw, 430px);
+  position: relative;
+}
+.word {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  white-space: nowrap;
+  font-size: clamp(7px, 2.1vw, 11px);
+  animation: appear .9s ease forwards;
+  text-shadow: 0 0 8px #ff1d40;
+}
+@keyframes appear {
+  0% { opacity: 0; color: white; }
+  35% { opacity: 1; color: white; transform: translate(-50%,-50%) scale(1.13); }
+  100% { opacity: .9; color: #ed1939; transform: translate(-50%,-50%) scale(1); }
+}
+#ending {
+  display: none;
+  text-align: center;
+  padding: 25px;
+  max-width: 340px;
+  line-height: 1.9;
+  color: #eee;
+  opacity: 0;
+  transition: opacity 2s;
+}
+#ending h2 {
+  color: #f04a61;
+  font-size: 23px;
+  font-weight: normal;
+}
+</style>
+</head>
+<body>
+
+<div id="intro">
+  <div class="system">SYSTEM // 001</div>
+  <h1>ДОСТУП РАЗРЕШЁН</h1>
+  <div class="description">
+    Обнаружено одно особенное сообщение.<br>
+    Оно предназначено только для тебя.
+  </div>
+  <div class="prompt">&gt; секретное сообщение для тебя,<br>открой его</div>
+  <button id="open">СЕКРЕТНОЕ СООБЩЕНИЕ</button>
+</div>
+
+<div id="heartScreen">
+  <div id="heart"></div>
+  <div id="ending">
+    <h2>Для тебя ❤️</h2>
+    Здесь скоро появится моё личное признание.
+  </div>
+</div>
+
+<script>
+const phrases = [
+  "Я люблю тебя", "I love you", "Je t'aime",
+  "Te amo", "Ich liebe dich", "Ti amo",
+  "Eu te amo", "愛してる", "사랑해",
+  "Я тебя кохаю", "Seni seviyorum", "Яратам сине",
+  "Ik hou van jou", "Kocham cię", "Amo-te",
+  "Σ' αγαπώ", "Jeg elsker dig", "Jag älskar dig",
+  "Mahal kita", "Nakupenda", "Ana behibek",
+  "Я люблю тебя", "我爱你", "אני אוהב אותך",
+  "Szeretlek", "Volim te", "Te iubesc",
+  "Mi amas vin", "Main tumse pyar karta hoon",
+  "Aishiteru", "Minä rakastan sinua"
+];
+
+const heart = document.getElementById("heart");
+const intro = document.getElementById("intro");
+const screen = document.getElementById("heartScreen");
+
+function heartPoint(t, scale) {
+  const x = 16 * Math.pow(Math.sin(t), 3);
+  const y = 13 * Math.cos(t) - 5 * Math.cos(2*t)
+            - 2 * Math.cos(3*t) - Math.cos(4*t);
+  return {
+    x: 50 + x * scale,
+    y: 48 - y * scale
+  };
+}
+
+function makePoints() {
+  const points = [];
+  const count = 220;
+
+  // Контур сердца, начиная сверху справа.
+  for (let i = 0; i < count; i++) {
+    const t = -Math.PI / 2 + i * 2 * Math.PI / count;
+    const p = heartPoint(t, 2.65);
+    points.push({x:p.x, y:p.y});
+  }
+
+  // Заполнение сердца симметричными горизонтальными рядами.
+  const rows = 22;
+  for (let r = 1; r <= rows; r++) {
+    const y = 48 - 31 * (1 - r / (rows + 1));
+    const normalized = (y - 48) / 31;
+    const halfWidth = 37 * Math.sqrt(Math.max(0, 1 - normalized * normalized));
+    const steps = Math.max(2, Math.floor(halfWidth / 3));
+
+    for (let i = 0; i <= steps; i++) {
+      const x = 50 + (i / steps - .5) * 2 * halfWidth;
+      points.push({x, y});
+    }
+  }
+  return points;
+}
+
+function createHeart() {
+  const points = makePoints();
+  const total = points.length;
+
+  points.forEach((p, i) => {
+    const word = document.createElement("span");
+    word.className = "word";
+    word.textContent = phrases[i % phrases.length];
+    word.style.left = p.x + "%";
+    word.style.top = p.y + "%";
+    word.style.animationDelay = (i * 0.045) + "s";
+    heart.appendChild(word);
+  });
+
+  const duration = total * 45 + 1500;
+
+  setTimeout(() => {
+    document.getElementById("ending").style.display = "block";
+    requestAnimationFrame(() => {
+      document.getElementById("ending").style.opacity = "1";
+    });
+  }, duration + 1200);
+}
+
+document.getElementById("open").addEventListener("click", () => {
+  intro.style.opacity = "0";
+  setTimeout(() => {
+    intro.style.display = "none";
+    screen.style.display = "flex";
+    requestAnimationFrame(() => {
+      screen.style.opacity = "1";
+      createHeart();
+    });
+  }, 1000);
+});
+</script>
+</body>
+</html>
