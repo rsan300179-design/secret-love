@@ -3,19 +3,23 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#050505">
 <title>Secret Love</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 * { box-sizing: border-box; }
-body {
+
+html, body {
   margin: 0;
-  background: #050505;
-  color: white;
-  font-family: Arial, sans-serif;
-  min-height: 100vh;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
+  background: #050505;
+  color: #fff;
+  font-family: Arial, sans-serif;
 }
+
 #intro {
   position: fixed;
   inset: 0;
@@ -27,84 +31,90 @@ body {
   text-align: center;
   transition: opacity 1s;
 }
+
 .system {
   color: #777;
-  font-size: 11px;
-  letter-spacing: 4px;
-  margin-bottom: 25px;
-}
-h1 {
-  font-size: 28px;
+  font-size: 10px;
   letter-spacing: 5px;
+  margin-bottom: 28px;
+}
+
+h1 {
+  font-size: 25px;
+  letter-spacing: 4px;
+  font-weight: 400;
   margin: 0 0 20px;
 }
+
 .description {
   color: #777;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 2;
 }
+
 .prompt {
   margin-top: 65px;
   font-size: 13px;
   line-height: 1.8;
 }
+
 #open {
   margin-top: 20px;
-  padding: 17px 30px;
-  width: 100%;
-  max-width: 290px;
-  border: 1px solid #a72a3d;
-  border-radius: 8px;
-  background: #761326;
+  width: min(290px, 100%);
+  padding: 17px;
+  border: 1px solid #922137;
+  border-radius: 7px;
+  background: #751326;
   color: white;
-  font-size: 13px;
+  font-size: 12px;
   letter-spacing: 2px;
   cursor: pointer;
 }
-#heartScreen {
-  display: none;
+
+#open:active {
+  transform: scale(.97);
+}
+
+#scene {
   position: fixed;
   inset: 0;
-  flex-direction: column;
+  display: none;
   align-items: center;
   justify-content: center;
-  opacity: 0;
-  transition: opacity 1.5s;
+  flex-direction: column;
 }
-#heart {
-  width: min(94vw, 430px);
-  height: min(94vw, 430px);
-  position: relative;
+
+#canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.word {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  color: #fff;
-  white-space: nowrap;
-  font-size: clamp(7px, 2.1vw, 11px);
-  animation: appear .9s ease forwards;
-  text-shadow: 0 0 8px #ff1d40;
-}
-@keyframes appear {
-  0% { opacity: 0; color: white; }
-  35% { opacity: 1; color: white; transform: translate(-50%,-50%) scale(1.13); }
-  100% { opacity: .9; color: #ed1939; transform: translate(-50%,-50%) scale(1); }
-}
+
 #ending {
-  display: none;
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: max(45px, env(safe-area-inset-bottom));
   text-align: center;
-  padding: 25px;
-  max-width: 340px;
-  line-height: 1.9;
-  color: #eee;
   opacity: 0;
-  transition: opacity 2s;
+  transition: opacity 2.5s;
+  pointer-events: none;
 }
+
 #ending h2 {
-  color: #f04a61;
+  color: #ed425b;
+  font-weight: 400;
   font-size: 23px;
-  font-weight: normal;
+  margin: 0 0 12px;
 }
+
+#ending p {
+  color: #ddd;
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 0;
+}
+
 </style>
 </head>
 <body>
@@ -116,109 +126,371 @@ h1 {
     Обнаружено одно особенное сообщение.<br>
     Оно предназначено только для тебя.
   </div>
-  <div class="prompt">&gt; секретное сообщение для тебя,<br>открой его</div>
+  <div class="prompt">
+    &gt; секретное сообщение для тебя,<br>
+    открой его
+  </div>
   <button id="open">СЕКРЕТНОЕ СООБЩЕНИЕ</button>
 </div>
 
-<div id="heartScreen">
-  <div id="heart"></div>
+<div id="scene">
+  <canvas id="canvas"></canvas>
   <div id="ending">
     <h2>Для тебя ❤️</h2>
-    Здесь скоро появится моё личное признание.
+    <p>Здесь скоро появится моё личное признание.</p>
   </div>
 </div>
 
 <script>
+const tg = window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
 const phrases = [
   "Я люблю тебя", "I love you", "Je t'aime",
   "Te amo", "Ich liebe dich", "Ti amo",
   "Eu te amo", "愛してる", "사랑해",
-  "Я тебя кохаю", "Seni seviyorum", "Яратам сине",
-  "Ik hou van jou", "Kocham cię", "Amo-te",
-  "Σ' αγαπώ", "Jeg elsker dig", "Jag älskar dig",
+  "Seni seviyorum", "Ik hou van jou",
+  "Kocham cię", "Amo-te", "Σ' αγαπώ",
+  "Jeg elsker dig", "Jag älskar dig",
   "Mahal kita", "Nakupenda", "Ana behibek",
-  "Я люблю тебя", "我爱你", "אני אוהב אותך",
-  "Szeretlek", "Volim te", "Te iubesc",
-  "Mi amas vin", "Main tumse pyar karta hoon",
-  "Aishiteru", "Minä rakastan sinua"
+  "我爱你", "Te iubesc", "Volim te",
+  "Szeretlek", "Minä rakastan sinua",
+  "Я тебя кохаю", "אני אוהב אותך",
+  "Aishiteru", "Main tumse pyar karta hoon",
+  "Mi amas vin", "Я люблю тебя",
+  "Люблю тебя", "T'estimo", "Te quiero",
+  "Ik hou van jou", "Ti amo tanto",
+  "Miluji tě", "Te iubesc mult",
+  "Jag älskar dig", "Kocham ciebie"
 ];
 
-const heart = document.getElementById("heart");
-const intro = document.getElementById("intro");
-const screen = document.getElementById("heartScreen");
+let W = 0;
+let H = 0;
+let cx = 0;
+let cy = 0;
+let size = 0;
+let points = [];
+let contour = [];
+let rows = [];
+let startTime = 0;
+let animationFrame = null;
+let finished = false;
 
-function heartPoint(t, scale) {
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  W = window.innerWidth;
+  H = window.innerHeight;
+
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  cx = W / 2;
+  size = Math.min(W * 0.88, H * 0.70, 430);
+
+  cy = H * 0.44;
+
+  createGeometry();
+}
+
+function heartPoint(t) {
   const x = 16 * Math.pow(Math.sin(t), 3);
-  const y = 13 * Math.cos(t) - 5 * Math.cos(2*t)
-            - 2 * Math.cos(3*t) - Math.cos(4*t);
+
+  const y =
+    13 * Math.cos(t) -
+    5 * Math.cos(2*t) -
+    2 * Math.cos(3*t) -
+    Math.cos(4*t);
+
   return {
-    x: 50 + x * scale,
-    y: 48 - y * scale
+    x: cx + x * size / 38,
+    y: cy - y * size / 38
   };
 }
 
-function makePoints() {
-  const points = [];
-  const count = 220;
+function createGeometry() {
+  points = [];
 
-  // Контур сердца, начиная сверху справа.
-  for (let i = 0; i < count; i++) {
-    const t = -Math.PI / 2 + i * 2 * Math.PI / count;
-    const p = heartPoint(t, 2.65);
-    points.push({x:p.x, y:p.y});
+  const total = 1000;
+
+  for (let i = 0; i <= total; i++) {
+    points.push(heartPoint(i / total * Math.PI * 2));
   }
 
-  // Заполнение сердца симметричными горизонтальными рядами.
-  const rows = 22;
-  for (let r = 1; r <= rows; r++) {
-    const y = 48 - 31 * (1 - r / (rows + 1));
-    const normalized = (y - 48) / 31;
-    const halfWidth = 37 * Math.sqrt(Math.max(0, 1 - normalized * normalized));
-    const steps = Math.max(2, Math.floor(halfWidth / 3));
-
-    for (let i = 0; i <= steps; i++) {
-      const x = 50 + (i / steps - .5) * 2 * halfWidth;
-      points.push({x, y});
-    }
-  }
-  return points;
+  createContour();
+  createRows();
 }
 
-function createHeart() {
-  const points = makePoints();
-  const total = points.length;
+function createContour() {
+  contour = [];
+
+  const count = 140;
+
+  // Начинаем в верхней центральной точке,
+  // движемся вниз по правой стороне,
+  // затем возвращаемся по левой.
+
+  for (let i = 0; i < count; i++) {
+    const t = i / count * Math.PI * 2;
+    const p = heartPoint(t);
+
+    const next = heartPoint(t + 0.003);
+
+    let angle = Math.atan2(
+      next.y - p.y,
+      next.x - p.x
+    );
+
+    if (angle > Math.PI / 2 || angle < -Math.PI / 2) {
+      angle += Math.PI;
+    }
+
+    contour.push({
+      x: p.x,
+      y: p.y,
+      angle,
+      phrase: phrases[i % phrases.length]
+    });
+  }
+}
+
+function createRows() {
+  rows = [];
+
+  const top = cy - size * 0.43;
+  const bottom = cy + size * 0.43;
+  const count = 42;
+
+  for (let i = 0; i < count; i++) {
+    const y = top + (bottom - top) * i / (count - 1);
+
+    const intersections = [];
+
+    for (let j = 0; j < points.length - 1; j++) {
+      const a = points[j];
+      const b = points[j + 1];
+
+      if ((a.y <= y && b.y > y) ||
+          (b.y <= y && a.y > y)) {
+        const x = a.x +
+          (y - a.y) * (b.x - a.x) / (b.y - a.y);
+
+        intersections.push(x);
+      }
+    }
+
+    intersections.sort((a, b) => a - b);
+
+    const segments = [];
+
+    for (let j = 0; j + 1 < intersections.length; j += 2) {
+      if (intersections[j + 1] - intersections[j] > 15) {
+        segments.push({
+          left: intersections[j],
+          right: intersections[j + 1]
+        });
+      }
+    }
+
+    rows.push({ y, segments });
+  }
+}
+
+function smooth(value) {
+  return Math.max(0, Math.min(1, value));
+}
+
+function drawWord(text, x, y, angle, progress, fontSize) {
+  const p = smooth(progress);
+
+  if (p <= 0) return;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  const scale = 0.85 + 0.15 * Math.min(1, p * 3);
+
+  ctx.scale(scale, scale);
+
+  const r = Math.round(255 - 30 * p);
+  const g = Math.round(255 - 225 * p);
+  const b = Math.round(255 - 205 * p);
+
+  ctx.font = `500 ${fontSize}px Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  ctx.globalAlpha = Math.min(1, p * 2);
+
+  ctx.shadowColor = `rgba(255,35,65,${0.35 * p})`;
+  ctx.shadowBlur = 7 * p;
+
+  ctx.fillStyle = `rgb(${r},${g},${b})`;
+  ctx.fillText(text, 0, 0);
+
+  ctx.restore();
+}
+
+function drawOutline(elapsed) {
+  const interval = 24;
+  const visible = Math.min(
+    contour.length,
+    Math.floor(elapsed / interval)
+  );
+
+  const fontSize = Math.max(7, Math.min(10, size * 0.023));
+
+  for (let i = 0; i < visible; i++) {
+    const item = contour[i];
+
+    drawWord(
+      item.phrase,
+      item.x,
+      item.y,
+      item.angle,
+      (elapsed - i * interval) / 550,
+      fontSize
+    );
+  }
+
+  return contour.length * interval;
+}
+
+function drawFill(elapsed, offset) {
+  const delay = 115;
+  const visible = Math.min(
+    rows.length,
+    Math.floor((elapsed - offset) / delay)
+  );
+
+  const fontSize = Math.max(7, Math.min(10, size * 0.024));
+
+  for (let i = 0; i < visible; i++) {
+    const row = rows[i];
+
+    row.segments.forEach((segment, segmentIndex) => {
+      const width = segment.right - segment.left;
+      const spacing = fontSize * 6.7;
+      const count = Math.max(1, Math.floor(width / spacing));
+
+      for (let j = 0; j < count; j++) {
+        const x = segment.left +
+          (j + 0.5) * width / count;
+
+        const index = i * 19 + j + segmentIndex;
+
+        const phrase = phrases[index % phrases.length];
+
+        drawWord(
+          phrase,
+          x,
+          row.y,
+          0,
+          (elapsed - offset - i * delay - j * 8) / 600,
+          fontSize
+        );
+      }
+    });
+  }
+
+  return rows.length * delay;
+}
+
+function drawGlow(elapsed, fillEnd) {
+  if (elapsed < fillEnd) return;
+
+  const pulse = 0.5 + 0.5 * Math.sin(elapsed / 750);
+
+  ctx.save();
+
+  ctx.beginPath();
 
   points.forEach((p, i) => {
-    const word = document.createElement("span");
-    word.className = "word";
-    word.textContent = phrases[i % phrases.length];
-    word.style.left = p.x + "%";
-    word.style.top = p.y + "%";
-    word.style.animationDelay = (i * 0.045) + "s";
-    heart.appendChild(word);
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
   });
 
-  const duration = total * 45 + 1500;
+  ctx.closePath();
 
-  setTimeout(() => {
-    document.getElementById("ending").style.display = "block";
-    requestAnimationFrame(() => {
-      document.getElementById("ending").style.opacity = "1";
-    });
-  }, duration + 1200);
+  ctx.strokeStyle = `rgba(255,45,75,${0.06 + pulse * 0.05})`;
+  ctx.lineWidth = 1.2;
+  ctx.shadowColor = "#e51c40";
+  ctx.shadowBlur = 12 + pulse * 5;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function render(now) {
+  if (!startTime) startTime = now;
+
+  const elapsed = now - startTime;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const outlineEnd = drawOutline(elapsed);
+
+  const fillElapsed = Math.max(0, elapsed - outlineEnd);
+  const fillEnd = outlineEnd + drawFill(fillElapsed, 0);
+
+  drawGlow(elapsed, fillEnd);
+
+  if (elapsed > fillEnd + 1200 && !finished) {
+    finished = true;
+
+    const ending = document.getElementById("ending");
+
+    ending.style.opacity = "1";
+  }
+
+  animationFrame = requestAnimationFrame(render);
+}
+
+function start() {
+  resize();
+
+  finished = false;
+  startTime = 0;
+
+  document.getElementById("ending").style.opacity = "0";
+
+  if (animationFrame) {
+    cancelAnimationFrame(animationFrame);
+  }
+
+  animationFrame = requestAnimationFrame(render);
 }
 
 document.getElementById("open").addEventListener("click", () => {
+  const intro = document.getElementById("intro");
+  const scene = document.getElementById("scene");
+
   intro.style.opacity = "0";
+
   setTimeout(() => {
     intro.style.display = "none";
-    screen.style.display = "flex";
-    requestAnimationFrame(() => {
-      screen.style.opacity = "1";
-      createHeart();
-    });
-  }, 1000);
+    scene.style.display = "flex";
+
+    start();
+  }, 900);
+});
+
+window.addEventListener("resize", () => {
+  if (document.getElementById("scene").style.display === "flex") {
+    resize();
+  }
 });
 </script>
+
 </body>
 </html>
